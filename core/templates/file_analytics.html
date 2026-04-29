@@ -1,0 +1,312 @@
+{% extends 'base.html' %}
+
+{% block title %}Analytics - {{ file.original_filename }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'file_detail' file.unique_code %}">{{ file.original_filename|truncatechars:50 }}</a></li>
+                    <li class="breadcrumb-item active">Analytics</li>
+                </ol>
+            </nav>
+            <h2><i class="fas fa-chart-line"></i> Analytics: {{ file.original_filename }}</h2>
+            <p class="text-muted">Track views, downloads, and visitor behavior for this file</p>
+        </div>
+    </div>
+
+    <!-- Real-time Stats -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-dark text-white">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-clock"></i> Live Stats 
+                        <span class="badge bg-danger realtime-badge">LIVE</span>
+                        <small class="text-muted ms-2">Last updated: {{ realtime.last_updated|timesince }} ago</small>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <h3>{{ realtime.recent_visits }}</h3>
+                            <p>Visits (Last Hour)</p>
+                        </div>
+                        <div class="col-md-3">
+                            <h3>{{ realtime.unique_visitors }}</h3>
+                            <p>Unique Visitors (Last Hour)</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Activity Breakdown</h6>
+                            {% for type in realtime.by_type %}
+                            <span class="badge bg-info me-2">
+                                {{ type.visit_type }}: {{ type.count }}
+                            </span>
+                            {% empty %}
+                            <span class="text-muted">No activity in last hour</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card stat-card">
+                <div class="card-body text-center">
+                    <i class="fas fa-eye fa-2x text-primary"></i>
+                    <h3 class="mt-2">{{ stats_30days.total_views }}</h3>
+                    <p>Total Views (30 days)</p>
+                    <small class="text-muted">↑ {{ stats_30days.last_7_days.views }} in last 7 days</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card stat-card">
+                <div class="card-body text-center">
+                    <i class="fas fa-download fa-2x text-success"></i>
+                    <h3 class="mt-2">{{ stats_30days.total_downloads }}</h3>
+                    <p>Total Downloads</p>
+                    <small class="text-muted">↑ {{ stats_30days.last_7_days.downloads }} in last 7 days</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card stat-card">
+                <div class="card-body text-center">
+                    <i class="fas fa-users fa-2x text-info"></i>
+                    <h3 class="mt-2">{{ stats_30days.total_visitors }}</h3>
+                    <p>Unique Visitors</p>
+                    <small class="text-muted">All time</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="row mb-4">
+        <div class="col-md-8 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Daily Traffic (Last 30 Days)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Today's Activity (Hourly)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="hourlyChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-6 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Visit Type Breakdown</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="typeChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Top Referrers</h5>
+                </div>
+                <div class="card-body">
+                    {% if stats_30days.top_referrers %}
+                        <div class="list-group">
+                            {% for referrer in stats_30days.top_referrers %}
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-truncate" style="max-width: 70%">
+                                        <i class="fas fa-link"></i> {{ referrer.referrer|truncatechars:50 }}
+                                    </small>
+                                    <span class="badge bg-primary rounded-pill">{{ referrer.count }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center">No referrer data available</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Visits -->
+    <div class="card">
+        <div class="card-header">
+            <h5>Recent Activity (Last 100 visits)</h5>
+        </div>
+        <div class="card-body">
+            {% if recent_visits %}
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Type</th>
+                                <th>IP Address</th>
+                                <th>Route</th>
+                                <th>Referrer</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for visit in recent_visits %}
+                            <tr>
+                                <td>{{ visit.timestamp|date:"Y-m-d H:i:s" }}</td>
+                                <td>
+                                    <span class="badge {% if visit.visit_type == 'view' %}bg-info{% elif visit.visit_type == 'download' %}bg-success{% elif visit.visit_type == 'website' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                        {{ visit.visit_type }}
+                                    </span>
+                                </td>
+                                <td>{{ visit.ip_address|default:"Unknown" }}</td>
+                                <td><code>{{ visit.route }}</code></td>
+                                <td class="text-truncate" style="max-width: 200px;">
+                                    {{ visit.referrer|default:"Direct"|truncatechars:50 }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted text-center">No visits recorded yet</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+// Traffic Chart (Views vs Downloads)
+const ctx1 = document.getElementById('trafficChart').getContext('2d');
+new Chart(ctx1, {
+    type: 'line',
+    data: {
+        labels: {{ stats_30days.labels|safe }},
+        datasets: [{
+            label: 'Views',
+            data: {{ stats_30days.views|safe }},
+            borderColor: 'rgb(59, 130, 246)',
+            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            tension: 0.4,
+            fill: true
+        }, {
+            label: 'Downloads',
+            data: {{ stats_30days.downloads|safe }},
+            borderColor: 'rgb(34, 197, 94)',
+            backgroundColor: 'rgba(34, 197, 94, 0.1)',
+            tension: 0.4,
+            fill: true
+        }]
+    },
+    options: {
+        responsive: true,
+        interaction: {
+            mode: 'index',
+            intersect: false,
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Count'
+                }
+            }
+        }
+    }
+});
+
+// Hourly Chart
+const ctx2 = document.getElementById('hourlyChart').getContext('2d');
+new Chart(ctx2, {
+    type: 'bar',
+    data: {
+        labels: {{ hourly_labels|safe }},
+        datasets: [{
+            label: 'Visits',
+            data: {{ hourly_data|safe }},
+            backgroundColor: 'rgba(59, 130, 246, 0.5)',
+            borderColor: 'rgb(59, 130, 246)',
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Visits'
+                }
+            },
+            x: {
+                title: {
+                    display: true,
+                    text: 'Hour of Day (24h)'
+                },
+                ticks: {
+                    stepSize: 2
+                }
+            }
+        }
+    }
+});
+
+// Type Breakdown Chart
+const ctx3 = document.getElementById('typeChart').getContext('2d');
+const typeData = {{ stats_30days.type_breakdown|safe }};
+new Chart(ctx3, {
+    type: 'doughnut',
+    data: {
+        labels: typeData.map(item => {
+            const labels = {
+                'view': 'Page Views',
+                'download': 'Downloads',
+                'website': 'Website Views',
+                'resource': 'Resources'
+            };
+            return labels[item.visit_type] || item.visit_type;
+        }),
+        datasets: [{
+            data: typeData.map(item => item.count),
+            backgroundColor: [
+                'rgb(59, 130, 246)',
+                'rgb(34, 197, 94)',
+                'rgb(249, 115, 22)',
+                'rgb(168, 85, 247)'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ file.original_filename }} - FileShare{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <!-- File Info Card -->
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-file-alt"></i> File Details</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong><i class="fas fa-file"></i> Filename:</strong></p>
+                            <p>{{ file.original_filename }}</p>
+                            
+                            <p><strong><i class="fas fa-weight-hanging"></i> Size:</strong></p>
+                            <p>{{ file.file_size|filesizeformat }}</p>
+                            
+                            <p><strong><i class="fas fa-calendar"></i> Uploaded:</strong></p>
+                            <p>{{ file.uploaded_at|date:"F j, Y, g:i a" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong><i class="fas fa-download"></i> Downloads:</strong></p>
+                            <p><span class="badge bg-primary fs-5">{{ file.downloads }}</span></p>
+                            
+                            <p><strong><i class="fas fa-chart-line"></i> Total Views:</strong></p>
+                            <p><span class="badge bg-info fs-5">{{ file.visits.count }}</span></p>
+                            
+                            <p><strong><i class="fas fa-tag"></i> Type:</strong></p>
+                            <p>
+                                {% if file.is_zip %}
+                                    <span class="badge bg-info">ZIP Archive</span>
+                                    {% if file.is_html_site %}
+                                        <span class="badge bg-success">Static Website</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="badge bg-secondary">Regular File</span>
+                                {% endif %}
+                            </p>
+                            
+                            <p><strong><i class="fas fa-key"></i> Unique Code:</strong></p>
+                            <p><code>{{ file.unique_code }}</code></p>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <!-- Shareable Links -->
+                    <h5><i class="fas fa-share-alt"></i> Share This File</h5>
+                    <div class="mb-3">
+                        <label class="form-label">Detail Page URL (shows file info):</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control url-box" id="detailUrl" value="{{ request.build_absolute_uri }}" readonly>
+                            <button class="btn btn-outline-secondary copy-btn" onclick="copyToClipboard(document.getElementById('detailUrl').value)">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                        </div>
+                    </div>
+                    
+                    {% if file.is_zip and file.is_html_site %}
+                    <div class="mb-3">
+                        <label class="form-label">Website URL (direct access):</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control url-box" id="websiteUrl" value="{{ request.build_absolute_uri|slice:":-1" }}{% url 'serve_website' file.unique_code %}" readonly>
+                            <button class="btn btn-outline-secondary copy-btn" onclick="copyToClipboard(document.getElementById('websiteUrl').value)">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                            <a href="{% url 'serve_website' file.unique_code %}" target="_blank" class="btn btn-success">
+                                <i class="fas fa-globe"></i> View Website
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Direct Download Link:</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control url-box" id="downloadUrl" value="{{ request.build_absolute_uri|slice:":-1" }}{% url 'download' file.unique_code %}" readonly>
+                            <button class="btn btn-outline-secondary copy-btn" onclick="copyToClipboard(document.getElementById('downloadUrl').value)">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                            <a href="{% url 'download' file.unique_code %}" class="btn btn-primary">
+                                <i class="fas fa-download"></i> Download
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <!-- Action Buttons -->
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        {% if file.is_zip and file.is_html_site %}
+                            <a href="{% url 'serve_website' file.unique_code %}" target="_blank" class="btn btn-success btn-lg">
+                                <i class="fas fa-globe"></i> View Website
+                            </a>
+                        {% endif %}
+                        
+                        <!-- Analytics Button - Only visible to file owner -->
+                        {% if user.is_authenticated and user == file.user %}
+                            <a href="{% url 'file_analytics' file.unique_code %}" class="btn btn-info btn-lg">
+                                <i class="fas fa-chart-line"></i> View Analytics
+                            </a>
+                        {% endif %}
+                        
+                        {% if file.is_zip %}
+                            <button class="btn btn-outline-secondary btn-lg" type="button" data-bs-toggle="collapse" data-bs-target="#fileTree">
+                                <i class="fas fa-folder-tree"></i> Browse Contents
+                            </button>
+                        {% endif %}
+                        
+                        <a href="{% url 'dashboard' %}" class="btn btn-secondary btn-lg">
+                            <i class="fas fa-tachometer-alt"></i> Back to Dashboard
+                        </a>
+                        
+                        {% if user.is_authenticated and user == file.user %}
+                            <a href="{% url 'delete_file' file.unique_code %}" class="btn btn-danger btn-lg" onclick="return confirmDelete('{{ file.original_filename }}')">
+                                <i class="fas fa-trash"></i> Delete File
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Stats Preview Card -->
+            {% if stats %}
+            <div class="card mt-3">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line"></i> Quick Stats (Last 30 Days)
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <div class="border rounded p-3">
+                                <h3 class="text-primary">{{ stats.total_views }}</h3>
+                                <small>Total Views</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border rounded p-3">
+                                <h3 class="text-success">{{ stats.total_downloads }}</h3>
+                                <small>Downloads</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="border rounded p-3">
+                                <h3 class="text-info">{{ stats.total_visitors }}</h3>
+                                <small>Unique Visitors</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Mini Chart -->
+                    {% if stats.labels %}
+                    <canvas id="miniChart" height="80" class="mt-3"></canvas>
+                    {% endif %}
+                    
+                    {% if user.is_authenticated and user == file.user %}
+                    <div class="text-center mt-3">
+                        <a href="{% url 'file_analytics' file.unique_code %}" class="btn btn-outline-primary">
+                            <i class="fas fa-chart-line"></i> View Detailed Analytics Report
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <script>
+            {% if stats.labels %}
+            // Mini chart for file detail page
+            const miniCtx = document.getElementById('miniChart').getContext('2d');
+            new Chart(miniCtx, {
+                type: 'line',
+                data: {
+                    labels: {{ stats.labels|safe }},
+                    datasets: [{
+                        label: 'Views',
+                        data: {{ stats.views|safe }},
+                        borderColor: 'rgb(59, 130, 246)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }, {
+                        label: 'Downloads',
+                        data: {{ stats.downloads|safe }},
+                        borderColor: 'rgb(34, 197, 94)',
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+            {% endif %}
+            </script>
+            {% endif %}
+            
+            <!-- File Tree -->
+            {% if file.is_zip and file_tree %}
+            <div class="card mt-3 collapse" id="fileTree">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-folder-tree"></i> File Contents</h5>
+                </div>
+                <div class="card-body">
+                    <div class="file-tree">
+                        <ul class="list-unstyled">
+                            {% for item in file_tree %}
+                                <li>
+                                    {% if item.is_dir %}
+                                        <i class="fas fa-folder text-warning"></i>
+                                        <span class="folder">{{ item.name }}/</span>
+                                    {% else %}
+                                        <i class="fas fa-file text-info"></i>
+                                        <span class="file">{{ item.name }}</span>
+                                        <small class="text-muted ms-2">({{ item.size|filesizeformat }})</small>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

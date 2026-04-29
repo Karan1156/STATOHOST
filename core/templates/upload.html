@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload File - FileShare{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-6 mx-auto">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-upload"></i> Upload File</h4>
+                </div>
+                <div class="card-body">
+                    <ul class="nav nav-tabs mb-3" id="uploadTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="file-tab" data-bs-toggle="tab" data-bs-target="#file" type="button" role="tab">
+                                <i class="fas fa-file-upload"></i> Direct Upload
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="drive-tab" data-bs-toggle="tab" data-bs-target="#drive" type="button" role="tab">
+                                <i class="fab fa-google-drive"></i> Google Drive
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <div class="tab-content" id="uploadTabContent">
+                        <!-- Direct File Upload -->
+                        <div class="tab-pane fade show active" id="file" role="tabpanel">
+                            <form method="POST" enctype="multipart/form-data">
+                                {% csrf_token %}
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">Select File</label>
+                                    {{ form.file }}
+                                    {% if form.file.errors %}
+                                        <div class="text-danger">{{ form.file.errors }}</div>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="alert alert-info">
+                                    <i class="fas fa-info-circle"></i>
+                                    <strong>Supported formats:</strong> ZIP, HTML, JPG, PNG, PDF, TXT, and more<br>
+                                    <strong>Max size:</strong> 
+                                    {% if user.userprofile.is_premium %}
+                                        500MB
+                                    {% else %}
+                                        50MB (Free tier)
+                                    {% endif %}
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="fas fa-cloud-upload-alt"></i> Upload File
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <!-- Google Drive Upload -->
+                        <div class="tab-pane fade" id="drive" role="tabpanel">
+                            <form method="POST" action="{% url 'upload_drive' %}">
+                                {% csrf_token %}
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">Google Drive Shareable Link</label>
+                                    {{ drive_form.drive_link }}
+                                    {% if drive_form.drive_link.errors %}
+                                        <div class="text-danger">{{ drive_form.drive_link.errors }}</div>
+                                    {% endif %}
+                                </div>
+                                
+                                <div class="alert alert-info">
+                                    <i class="fab fa-google-drive"></i>
+                                    <strong>How to get Google Drive link:</strong>
+                                    <ol class="mb-0 mt-2">
+                                        <li>Right-click on any file in Google Drive</li>
+                                        <li>Select "Get link"</li>
+                                        <li>Change to "Anyone with the link"</li>
+                                        <li>Copy and paste the link above</li>
+                                    </ol>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="fab fa-google-drive"></i> Import from Drive
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Upload Tips -->
+            <div class="card mt-3">
+                <div class="card-body">
+                    <h6><i class="fas fa-lightbulb"></i> Pro Tips</h6>
+                    <ul class="mb-0">
+                        <li>For websites, upload a <strong>ZIP file</strong> containing index.html and assets</li>
+                        <li>Your files are automatically scanned for HTML content</li>
+                        <li>Unique links are generated for easy sharing</li>
+                        <li>Track downloads from your dashboard</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // File size validation
+    document.querySelector('form').addEventListener('submit', function(e) {
+        var fileInput = document.querySelector('input[type="file"]');
+        if (fileInput && fileInput.files.length > 0) {
+            var fileSize = fileInput.files[0].size;
+            var maxSize = {% if user.userprofile.is_premium %}500{% else %}50{% endif %} * 1024 * 1024;
+            if (fileSize > maxSize) {
+                e.preventDefault();
+                alert('File too large! Maximum size: ' + (maxSize / 1024 / 1024) + 'MB');
+                return false;
+            }
+        }
+    });
+</script>
+{% endblock %}

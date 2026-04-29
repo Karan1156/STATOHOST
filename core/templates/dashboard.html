@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - FileShare{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+            <hr>
+        </div>
+    </div>
+    
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title">Total Files</h6>
+                            <h2 class="mb-0">{{ total_files }}</h2>
+                        </div>
+                        <i class="fas fa-file-alt fa-2x"></i>
+                    </div>
+                    <small>Limit: {{ files_limit }}</small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title">Total Downloads</h6>
+                            <h2 class="mb-0">{{ total_downloads }}</h2>
+                        </div>
+                        <i class="fas fa-download fa-2x"></i>
+                    </div>
+                    <small>All time</small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card bg-info text-white stat-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="card-title">Account Type</h6>
+                            <h2 class="mb-0">
+                                {% if profile.is_premium %}
+                                    <i class="fas fa-crown"></i> Premium
+                                {% else %}
+                                    Free
+                                {% endif %}
+                            </h2>
+                        </div>
+                        <i class="fas fa-user-tag fa-2x"></i>
+                    </div>
+                    {% if not profile.is_premium %}
+                        <small><a href="#" class="text-white">Upgrade to Premium →</a></small>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-dark">
+                <div class="card-body text-center">
+                    <a href="{% url 'upload' %}" class="btn btn-dark w-100">
+                        <i class="fas fa-upload"></i> Upload New File
+                    </a>
+                    {% if not can_upload %}
+                        <small class="text-danger d-block mt-2">
+                            ⚠️ Limit reached! Delete files or upgrade.
+                        </small>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Analytics Quick Access Card -->
+    {% if files %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-gradient text-white">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <i class="fas fa-chart-line fa-2x mb-2"></i>
+                            <h4 class="mb-1">Analytics Center</h4>
+                            <p class="mb-0">Track your file performance, visitor statistics, and download trends</p>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="dropdown">
+                                <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    <i class="fas fa-chart-line"></i> View Analytics for...
+                                </button>
+                                <ul class="dropdown-menu">
+                                    {% for file in files %}
+                                        <li>
+                                            <a class="dropdown-item" href="{% url 'file_analytics' file.unique_code %}">
+                                                <i class="fas fa-chart-line"></i> 
+                                                {{ file.original_filename|truncatechars:40 }}
+                                                <span class="badge bg-info float-end">{{ file.visits.count }} views</span>
+                                            </a>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Files List -->
+    <div class="card shadow">
+        <div class="card-header">
+            <h4 class="mb-0"><i class="fas fa-folder-open"></i> Your Files</h4>
+        </div>
+        <div class="card-body">
+            {% if files %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>#</th>
+                                <th>Filename</th>
+                                <th>Size</th>
+                                <th>Downloads</th>
+                                <th>Views</th>
+                                <th>Type</th>
+                                <th>Uploaded</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for file in files %}
+                            <tr>
+                                <td>{{ forloop.counter }}</td>
+                                <td>
+                                    <i class="fas {% if file.is_zip %}fa-file-archive{% else %}fa-file{% endif %}"></i>
+                                    {{ file.original_filename|truncatechars:50 }}
+                                </td>
+                                <td>{{ file.file_size|filesizeformat }}</td>
+                                <td><span class="badge bg-primary">{{ file.downloads }}</span></td>
+                                <td><span class="badge bg-info">{{ file.visits.count }}</span></td>
+                                <td>
+                                    {% if file.is_zip %}
+                                        <span class="badge bg-info">ZIP Archive</span>
+                                        {% if file.is_html_site %}
+                                            <span class="badge bg-success">Website</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="badge bg-secondary">File</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ file.uploaded_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <a href="{% url 'file_detail' file.unique_code %}" class="btn btn-info" title="View Details">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="{% url 'file_analytics' file.unique_code %}" class="btn btn-warning" title="View Analytics">
+                                            <i class="fas fa-chart-line"></i>
+                                        </a>
+                                        <a href="{% url 'download' file.unique_code %}" class="btn btn-success" title="Download">
+                                            <i class="fas fa-download"></i>
+                                        </a>
+                                        <a href="{% url 'delete_file' file.unique_code %}" class="btn btn-danger" title="Delete" onclick="return confirmDelete('{{ file.original_filename }}')">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-folder-open fa-4x text-muted mb-3"></i>
+                    <h5>No files uploaded yet</h5>
+                    <p>Start by uploading your first file!</p>
+                    <a href="{% url 'upload' %}" class="btn btn-primary">
+                        <i class="fas fa-upload"></i> Upload File
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
